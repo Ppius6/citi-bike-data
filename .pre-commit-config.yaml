@@ -1,0 +1,23 @@
+# Local checks that replace CI while GitHub Actions is unavailable (docs/governance/decisions/0012). 
+repos:
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff
+        entry: uv run ruff check
+        language: system
+        types: [python]
+
+      - id: reporting-layer-documented
+        name: gold, marts and reference data are documented
+        entry: uv run python scripts/docs/check_docs.py
+        language: system
+        files: ^dbt/(models|seeds)/|^dbt/dbt_project\.yml$
+        pass_filenames: false
+
+      - id: docs-links
+        name: links in README and docs/ resolve
+        entry: uv run python scripts/docs/check_links.py
+        language: system
+        files: \.md$
+        pass_filenames: false

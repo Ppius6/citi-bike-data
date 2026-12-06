@@ -27,6 +27,7 @@ The framework has five pillars resting on a foundation of people, processes and 
 | Policy | How it is enforced | Decisions |
 |---|---|---|
 | Every governance decision has a named decision-maker, a date and a review trigger | Decision record template | All records |
+| Every gold, marts and reference table and column has a description | Pre-commit hook (`scripts/docs/check_docs.py`) blocks commits that leave one undocumented | [0012](decisions/0012-local-checks-instead-of-github-actions.md) |
 | Each dataset has an owner, a steward and a classification | `+meta` per layer in `dbt/dbt_project.yml`, shown on every table in the column definitions page | |
 | Shared definitions have one owner and are used identically everywhere | Recorded here and repeated in dbt, Power BI and the agent prompt | [0003](decisions/0003-net-flow-sign-convention.md) |
 
@@ -86,7 +87,7 @@ There are no database backups by design: everything can be downloaded again from
 | Datasets, classification and retention | [`data_register.md`](data_register.md) | This folder |
 | Processed source files | `state/processed.json` in MinIO (the watermark) | |
 
-The pages were published to [GitHub Pages](https://ppius6.github.io/citi-bike-data/) by CI. While GitHub Actions is unavailable, that copy is not updated; the pages are built locally instead ([0012](decisions/0012-local-checks-instead-of-github-actions.md)).
+The pipeline rebuilds these pages after each processing run, and the `docs` service serves them at <http://localhost:8081> ([0012](decisions/0012-local-checks-instead-of-github-actions.md)). The copy on GitHub Pages is out of date while CI is paused.
 
 ## Decision log
 
@@ -105,7 +106,7 @@ Decisions are numbered and never rewritten. To change one, write a new record th
 | [0009](decisions/0009-reference-data-as-dbt-seeds.md) | Hold reference data as tested dbt seeds | Management | Accepted | 2026-12-01 |
 | [0010](decisions/0010-agent-memory-classification-and-retention.md) | Classify agent memory as confidential and limit its retention | Protection | Accepted | 2026-12-01 |
 | [0011](decisions/0011-no-catalog-tool.md) | No catalog tool; generate documentation pages instead | Management | Accepted | 2026-12-01 |
-| [0012](decisions/0012-local-checks-instead-of-github-actions.md) | Run checks and build docs locally instead of on GitHub Actions | Foundation | Accepted, not yet implemented | 2026-12-01 |
+| [0012](decisions/0012-local-checks-instead-of-github-actions.md) | Run checks and build docs locally instead of on GitHub Actions | Foundation | Accepted | 2026-12-01 |
 | [0013](decisions/0013-flag-replaced-source-files.md) | Flag source files replaced under the same name; don't reprocess them automatically | Quality | Accepted | 2026-12-01 |
 | [0014](decisions/0014-no-backups-rebuild-from-source.md) | No database backups; rebuild from the public source instead | Protection | Accepted | 2026-12-01 |
 

@@ -103,6 +103,18 @@ services:
     depends_on:
       - agent-api
 
+  # Local documentation site (docs/governance/decisions/0012): dbt docs,
+  # column definitions, the Power BI model page and the Elementary report.
+  # The pipeline rebuilds the files in dbt/target; nginx only serves them.
+  docs:
+    image: nginx:1.27-alpine
+    container_name: citibike-docs
+    ports:
+      - "8081:80"
+    volumes:
+      - ./dbt/target:/usr/share/nginx/html:ro
+    restart: unless-stopped
+
   pipeline:
     build: .
     container_name: citibike-pipeline

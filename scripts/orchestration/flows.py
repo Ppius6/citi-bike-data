@@ -8,6 +8,7 @@ from prefect.blocks.notifications import SlackWebhook
 from scripts.ingestion.ingest import Downloader
 from scripts.storage.minio_client import MinIOClient
 from scripts.config.config import Config
+from scripts.docs.build_site import build_site
 from scripts.pipeline import run_ingest, run_bronze_load
 from scripts.ingestion.weather import run_weather_ingest
 from scripts.quality.validator import reference_value_checks, run_quality_checks
@@ -363,18 +364,16 @@ def dbt_test_task(target: str = "dev", models: str = "") -> bool:
 
 
 @task(
-    name="dbt_docs_generate",
-    description="Generate dbt docs (model docs, column descriptions, tests, lineage) as the project catalog",
+    name="build_docs_site",
+    description="Rebuild the local docs site: dbt docs for both targets, column definitions and the Power BI model page",
     retries=1,
     retry_delay_seconds=30,
 )
-def dbt_docs_generate_task() -> bool:
+def build_docs_site_task() -> bool:
     logger = get_run_logger()
-    logger.info("Generating dbt docs artifacts.")
-    success = run_dbt("docs generate --target dev")
-    if not success:
-        raise RuntimeError("dbt docs generate failed.")
-    return success
+    logger.info("Building the documentation site.")
+    build_site()
+    return True
 
 
 @task(
@@ -475,7 +474,7 @@ def citibike_pipeline():
     mark_files_processed_task(config, pending_files)
 
     # Docs as the project catalog, plus Elementary's observability report
-    dbt_docs_generate_task()
+    build_docs_site_task()
     elementary_report_task()
 
     logger.info("Pipeline flow completed successfully.")

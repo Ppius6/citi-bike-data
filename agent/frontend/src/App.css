@@ -160,6 +160,14 @@
   border-top: 1px solid var(--border);
 }
 
+/* Retention notice for agent memory (docs/governance/decisions/0010). */
+.privacy-note {
+  margin: 0;
+  padding: 0 2rem 1rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
 .feedback {
   display: flex;
   align-items: center;

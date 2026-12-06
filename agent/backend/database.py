@@ -16,6 +16,10 @@ logger = logging.getLogger(__name__)
 MAX_ROWS_RETURNED = 50
 SCHEMA_CACHE_SECONDS = 300
 MEMORY_MAX_DISTANCE = 0.25
+# Approved examples are kept for 12 months (docs/governance/decisions/0010).
+# A ClickHouse TTL on agent.memory deletes them; retrieval also ignores rows
+# past the limit, since TTL deletions happen at the next background merge.
+MEMORY_RETENTION_MONTHS = 12
 
 # Unknown functions fail closed, including external I/O and dictionary lookups.
 ALLOWED_FUNCTIONS = set("""
@@ -108,8 +112,11 @@ def get_schema_context() -> SchemaContext:
             """, settings={"max_execution_time": 5}).result_rows[0]
             lines.append(f"Trip start-date coverage: {bounds[0]} to {bounds[1]}."
                          if bounds[2] else "Trip start-date coverage: no rides loaded.")
+            previous = _schema_context
             _schema_context = SchemaContext("\n".join(lines), version)
             _schema_expires_at = monotonic() + SCHEMA_CACHE_SECONDS
+            if previous is None or previous.version != version:
+                purge_stale_memory(version)
             return _schema_context
         finally:
             client.close()
@@ -222,18 +229,45 @@ def retrieve_memory(question: str, schema_version: str, limit: int = 3) -> list[
             SELECT question, query, cosineDistance(any(embedding), {vector:Array(Float32)}) AS dist
             FROM agent.memory
             WHERE validated = 1 AND schema_version = {version:String}
+              AND created_at >= now() - toIntervalMonth({retention_months:UInt32})
             GROUP BY question, query
             HAVING dist <= {max_distance:Float64}
             ORDER BY dist ASC, question, query
             LIMIT {limit:UInt32}
         """, parameters={"vector": embed_text(question), "version": schema_version,
-                          "max_distance": MEMORY_MAX_DISTANCE, "limit": min(3, max(1, limit))},
+                          "max_distance": MEMORY_MAX_DISTANCE, "limit": min(3, max(1, limit)),
+                          "retention_months": MEMORY_RETENTION_MONTHS},
                               settings={"max_execution_time": 3, "max_memory_usage": 134217728})
         return [{"question": row[0], "query": row[1], "distance": row[2]}
                 for row in result.result_rows if row[2] <= MEMORY_MAX_DISTANCE]
     except Exception:
         logger.exception("Memory retrieval failed; continuing without examples")
         return []
+    finally:
+        if client is not None:
+            client.close()
+
+
+def purge_stale_memory(schema_version: str) -> None:
+    """Delete examples saved under an outdated schema (decision 0010).
+
+    Retrieval already ignores them, so keeping them only adds risk. Called when
+    the schema version changes; failures are logged and never block chat.
+    """
+    if not os.getenv("AI_MEMORY_PASSWORD"):
+        return
+    client = None
+    try:
+        client = _get_client(memory=True)
+        # ALTER TABLE ... DELETE needs only the ALTER DELETE grant; the
+        # lightweight DELETE FROM form would also need ALTER UPDATE.
+        client.command(
+            "ALTER TABLE agent.memory DELETE WHERE schema_version != {version:String}",
+            parameters={"version": schema_version},
+            settings={"max_execution_time": 5},
+        )
+    except Exception:
+        logger.exception("Purging outdated memory examples failed")
     finally:
         if client is not None:
             client.close()

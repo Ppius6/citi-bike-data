@@ -103,7 +103,7 @@ Decisions are numbered and never rewritten. To change one, write a new record th
 | [0007](decisions/0007-month-processed-only-after-every-layer.md) | Poll daily; a month is processed only after every layer passes | Quality | Accepted | 2026-10-20 |
 | [0008](decisions/0008-station-identity-and-matching.md) | Station identity: one golden record, backfill IDs only when unambiguous | Management | Accepted | Recorded 2026-12-01 |
 | [0009](decisions/0009-reference-data-as-dbt-seeds.md) | Hold reference data as tested dbt seeds | Management | Accepted | 2026-12-01 |
-| [0010](decisions/0010-agent-memory-classification-and-retention.md) | Classify agent memory as confidential and limit its retention | Protection | Accepted, cleanup not yet implemented | 2026-12-01 |
+| [0010](decisions/0010-agent-memory-classification-and-retention.md) | Classify agent memory as confidential and limit its retention | Protection | Accepted | 2026-12-01 |
 | [0011](decisions/0011-no-catalog-tool.md) | No catalog tool; generate documentation pages instead | Management | Accepted | 2026-12-01 |
 | [0012](decisions/0012-local-checks-instead-of-github-actions.md) | Run checks and build docs locally instead of on GitHub Actions | Foundation | Accepted, not yet implemented | 2026-12-01 |
 | [0013](decisions/0013-flag-replaced-source-files.md) | Flag source files replaced under the same name; don't reprocess them automatically | Quality | Accepted | 2026-12-01 |

@@ -123,6 +123,8 @@ def test_memory_threshold_version_and_deduplication(monkeypatch):
         assert [row['question'] for row in database.retrieve_memory('q', 'schema-v2')] == ['near']
         factory.assert_called_with(memory=True)
         assert client.query.call_args.kwargs['parameters']['version'] == 'schema-v2'
+        assert client.query.call_args.kwargs['parameters']['retention_months'] == 12
+        assert 'created_at >=' in client.query.call_args.args[0]
         assert 'validated = 1' in client.query.call_args.args[0]
         assert 'GROUP BY question, query' in client.query.call_args.args[0]
         client.query.return_value = SimpleNamespace(result_rows=[(1,)])
@@ -136,3 +138,28 @@ def test_embedding_failure_does_not_break_chat(monkeypatch):
     memory.embed_text.side_effect = RuntimeError('model unavailable')
     with patch.dict('sys.modules', memory=memory), patch('database._get_client'):
         assert database.retrieve_memory('q', 'v') == []
+
+
+def test_outdated_memory_is_purged_only_when_the_schema_version_changes(monkeypatch):
+    monkeypatch.setenv('AI_MEMORY_PASSWORD', 'test-memory')
+    monkeypatch.setattr(database, '_schema_context', None)
+    monkeypatch.setattr(database, '_schema_expires_at', 0)
+    clock = [0]
+    monkeypatch.setattr(database, 'monotonic', lambda: clock[0])
+    columns = [('gold', 'fact_trips', 'ride_id', 'String', '')]
+    changed = columns + [('gold', 'fact_trips', 'new_column', 'Int32', '')]
+    bounds = [(date(2024, 10, 5), date(2024, 10, 6), 3)]
+    client = MagicMock()
+    client.query.side_effect = [SimpleNamespace(result_rows=rows)
+                                for schema in (columns, columns, changed)
+                                for rows in [schema, [], [], [], [], bounds]]
+    with patch('database._get_client', return_value=client):
+        first = database.get_schema_context()
+        clock[0] = 301
+        database.get_schema_context()
+        clock[0] = 602
+        third = database.get_schema_context()
+
+    purged_versions = [call.kwargs['parameters']['version'] for call in client.command.call_args_list]
+    assert purged_versions == [first.version, third.version]
+    assert 'ALTER TABLE agent.memory DELETE' in client.command.call_args.args[0]

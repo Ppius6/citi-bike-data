@@ -23,11 +23,11 @@ CREATE TABLE IF NOT EXISTS agent.memory
 )
 ENGINE = MergeTree()
 ORDER BY id
+-- Retention: 12 months (docs/governance/decisions/0010).
+TTL created_at + INTERVAL 12 MONTH
 "
 
 # Bridge tables — ClickHouse's PostgreSQL engine reads these live from Postgres,
-# no data copied. dbt's gold models reference them via source(), which assumes
-# they already exist; dbt itself never creates them.
 clickhouse-client --port 9009 --query "
 CREATE TABLE IF NOT EXISTS silver.silver_trips
 (

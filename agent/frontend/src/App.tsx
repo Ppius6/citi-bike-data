@@ -185,6 +185,10 @@ function App() {
           Send
         </button>
       </form>
+      <p className="privacy-note">
+        Please don't include personal information. Questions you mark as correct are kept
+        for up to 12 months to improve future answers.
+      </p>
     </div>
   )
 }

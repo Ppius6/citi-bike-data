@@ -1,6 +1,6 @@
 # 0010: Classify agent memory as confidential and limit its retention
 
-- Status: Accepted, cleanup not yet implemented
+- Status: Accepted, implemented 2026-12-06
 - Date: 2026-12-01
 - Decided by: Pius (data owner)
 - Review: if memory starts storing answers or results, or the agent is opened to the public
@@ -26,6 +26,19 @@ The trip data is public and free of personal data, so it is kept indefinitely ([
 
 ## Consequences
 
-- Needs a scheduled cleanup task, for example a monthly Prefect task that deletes expired rows. Until it exists, the rule is documented but not enforced.
 - Useful examples older than 12 months are lost and must be approved again if still relevant.
-- The chat UI should tell users not to type personal information. That is a small follow-up.
+
+## Implementation
+
+| Rule | How it is enforced |
+|---|---|
+| Delete after 12 months | A ClickHouse TTL on `agent.memory` (`TTL created_at + INTERVAL 12 MONTH`). The database deletes expired rows itself during background merges, so no scheduled job is needed. Retrieval also skips rows older than 12 months, because a merge can lag behind the limit |
+| Delete outdated schema versions | When the agent loads a new schema version, it deletes examples saved under any other version (`purge_stale_memory` in `agent/backend/database.py`). Failures are logged and never block chat |
+| Least privilege | `ai_memory` gained `ALTER DELETE` on `agent.memory` only |
+| Tell users | The chat page asks users not to include personal information and says approved questions are kept for up to 12 months |
+
+The TTL and grant are applied by `infra/clickhouse/agent-access.sh` on existing installations and by `infra/clickhouse/init.sh` on new ones.
+
+When the purge first ran on 2026-12-06, the table held 55 rows: 54 legacy rows saved automatically before approval existed (decision 0006), with no schema version, and one approved example. The purge removed all 55. The approved example went because the schema version had changed: the governance work of 2026-12-01 edited column descriptions on gold tables.
+
+A schema change includes a change to a column's description, because descriptions are part of the schema the agent reads. Editing a dbt description on a gold or marts table therefore clears approved examples.

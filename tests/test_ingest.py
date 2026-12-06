@@ -60,6 +60,33 @@ class TestGetFileList:
         assert mock_get.call_count == downloader.source.max_retries
 
 
+class TestGetFileEtags:
+    def test_maps_trip_files_to_etags_without_quotes(self, downloader):
+        xml = """<?xml version="1.0"?>
+        <ListBucketResult>
+            <Contents>
+                <Key>JC-202609-citibike-tripdata.csv.zip</Key>
+                <ETag>"abc123"</ETag>
+            </Contents>
+            <Contents>
+                <Key>202609-citibike-tripdata.zip</Key>
+                <ETag>"nyc999"</ETag>
+            </Contents>
+            <Contents>
+                <Key>index.html</Key>
+                <ETag>"html1"</ETag>
+            </Contents>
+        </ListBucketResult>"""
+
+        with patch("scripts.ingestion.ingest.requests.get") as mock_get:
+            mock_get.return_value.text = xml
+            mock_get.return_value.raise_for_status = MagicMock()
+
+            result = downloader.get_file_etags()
+
+        assert result == {"JC-202609-citibike-tripdata.csv.zip": "abc123"}
+
+
 class TestDownloadToTemp:
     def test_downloads_file_successfully(self, downloader, tmp_path):
         file_name = "JC-202102-citibike-tripdata.csv.zip"

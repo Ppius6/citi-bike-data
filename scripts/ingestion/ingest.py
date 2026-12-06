@@ -26,11 +26,8 @@ class Downloader:
         self.pipeline = pipeline
         self.pipeline.temp_dir.mkdir(parents=True, exist_ok=True)
 
-    def get_file_list(self) -> list[str]:
-        """
-        Fetch and parse the S3 XML listing, returning all zip keys
-        at or after the configured start_from file.
-        """
+    def _fetch_listing(self) -> BeautifulSoup:
+        """Fetch and parse the S3 XML listing, retrying with backoff."""
         for attempt in range(self.source.max_retries):
             try:
                 response = requests.get(
@@ -38,26 +35,7 @@ class Downloader:
                     timeout=self.source.request_timeout,
                 )
                 response.raise_for_status()
-
-                soup = BeautifulSoup(response.text, "xml")
-                keys = [
-                    key.text
-                    for key in soup.find_all("Key")
-                    if key.text.startswith("JC") and key.text.endswith(".zip")
-                ]
-
-                if self.source.start_from not in keys:
-                    logger.warning(
-                        f"start_from '{self.source.start_from}' not found in listing."
-                    )
-                    return []
-
-                start_index = keys.index(self.source.start_from)
-                file_list = keys[start_index:]
-                logger.info(
-                    f"Found {len(file_list)} files starting from '{self.source.start_from}'."
-                )
-                return file_list
+                return BeautifulSoup(response.text, "xml")
 
             except Exception as e:
                 logger.error(f"Attempt {attempt + 1} to fetch file list failed: {e}")
@@ -65,6 +43,45 @@ class Downloader:
                     time.sleep(2**attempt)
                 else:
                     raise Exception("Max retries exceeded.")
+
+    @staticmethod
+    def _is_trip_file(key: str) -> bool:
+        return key.startswith("JC") and key.endswith(".zip")
+
+    def get_file_list(self) -> list[str]:
+        """
+        Fetch and parse the S3 XML listing, returning all zip keys
+        at or after the configured start_from file.
+        """
+        soup = self._fetch_listing()
+        keys = [key.text for key in soup.find_all("Key") if self._is_trip_file(key.text)]
+
+        if self.source.start_from not in keys:
+            logger.warning(
+                f"start_from '{self.source.start_from}' not found in listing."
+            )
+            return []
+
+        start_index = keys.index(self.source.start_from)
+        file_list = keys[start_index:]
+        logger.info(
+            f"Found {len(file_list)} files starting from '{self.source.start_from}'."
+        )
+        return file_list
+
+    def get_file_etags(self) -> dict[str, str]:
+        """
+        Map each trip file in the S3 listing to its ETag (a fingerprint of the
+        file's contents), so a file the publisher replaces under the same name
+        can be detected.
+        """
+        soup = self._fetch_listing()
+        etags = {}
+        for entry in soup.find_all("Contents"):
+            key, etag = entry.find("Key"), entry.find("ETag")
+            if key is not None and etag is not None and self._is_trip_file(key.text):
+                etags[key.text] = etag.text.strip('"')
+        return etags
 
     def download_to_temp(self, file_name: str) -> Optional[Path]:
         """

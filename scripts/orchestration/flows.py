@@ -78,7 +78,46 @@ def mark_files_processed_task(config: Config, files: list[str]) -> None:
     minio = MinIOClient(config.minio)
     state = minio.read_json(PROCESSED_STATE_KEY) or {}
     processed = sorted(set(state.get("files", [])) | set(files))
-    minio.write_json(PROCESSED_STATE_KEY, {"files": processed})
+    # Record each file's ETag as processed, so a later replacement under the
+    # same name can be detected. Files processed before ETags were tracked
+    # get their current ETag the next time this runs.
+    current = Downloader(config.source, config.pipeline).get_file_etags()
+    etags = state.get("etags", {})
+    for name in processed:
+        if name in files or name not in etags:
+            if name in current:
+                etags[name] = current[name]
+    minio.write_json(PROCESSED_STATE_KEY, {"files": processed, "etags": etags})
+
+
+@task(
+    name="check_replaced_files",
+    description="Alert when a processed source file was replaced under the same name (ETag changed)",
+    retries=2,
+    retry_delay_seconds=60,
+)
+def check_replaced_files_task(config: Config) -> list[str]:
+    """
+    Flag, but never reprocess, source files whose contents changed after they
+    were processed. Replacing published data is a correction that needs a
+    human decision (see docs/governance/decisions/0013-flag-replaced-source-files.md).
+    """
+    logger = get_run_logger()
+    state = MinIOClient(config.minio).read_json(PROCESSED_STATE_KEY) or {}
+    recorded = state.get("etags", {})
+    current = Downloader(config.source, config.pipeline).get_file_etags()
+    replaced = sorted(
+        name for name, etag in recorded.items()
+        if name in current and current[name] != etag
+    )
+    if replaced:
+        message = (
+            f"Citi Bike replaced {len(replaced)} already-processed file(s): {replaced}. "
+            "Not reprocessed automatically; see decision 0013 for the procedure."
+        )
+        logger.warning(message)
+        notify_slack(message)
+    return replaced
 
 
 @task(
@@ -353,14 +392,9 @@ def elementary_report_task() -> bool:
     return True
 
 
-def alert_on_failure(flow, flow_run, state):
+def notify_slack(message: str) -> None:
     try:
-        slack = SlackWebhook.load("citibike-alerts")
-        slack.notify(
-            f"Pipeline failed: {flow_run.name}\n"
-            f"State: {state.message}\n"
-            f"View: http://localhost:4200/runs/flow-run/{flow_run.id}"
-        )
+        SlackWebhook.load("citibike-alerts").notify(message)
     except Exception as e:
         logging.getLogger(__name__).warning(f"Slack alert failed (non-fatal): {e}")
 
@@ -383,6 +417,14 @@ def citibike_pipeline():
         return
     logger.info(f"{len(pending_files)} unprocessed file(s): {pending_files}")
 
+def alert_on_failure(flow, flow_run, state):
+    notify_slack(
+        f"Pipeline failed: {flow_run.name}\n"
+        f"State: {state.message}\n"
+        f"View: http://localhost:4200/runs/flow-run/{flow_run.id}"
+    )
+
+
     # Ingest to MinIO
     ingest_task(config)
 
@@ -394,6 +436,8 @@ def citibike_pipeline():
     dbt_bronze_task()
     dbt_silver_task()
     dbt_elementary_task()
+
+    check_replaced_files_task(config)
 
     # Snapshot and Gold in ClickHouse
     dbt_snapshot_task()

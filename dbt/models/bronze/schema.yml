@@ -58,6 +58,12 @@ sources:
 models:
   - name: bronze_trips
     description: "Direct select from bronze.trips — the dbt entry point for the bronze layer"
+    data_tests:
+      # A source file loaded twice shows up as repeated (file, ride) pairs.
+      # Backs up the unique index on bronze.trips (see the 2026-10 incident).
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [_source_file, ride_id]
     columns:
       - name: ride_id
         description: "Unique identifier for each ride"

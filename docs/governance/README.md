@@ -1,6 +1,6 @@
 # Data governance
 
-How this project decides what data to trust, change, keep and publish, and who is responsible for it. Start here.
+How this project decides what data to trust, change, keep and publish, and who is responsible for it. 
 
 This folder records **decisions and their reasons**. It does not repeat metadata: what each table and column means lives next to the code, in the dbt `schema.yml` files, and is published from there (see [Data management](#5-data-management)).
 

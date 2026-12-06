@@ -80,6 +80,8 @@ CI publishes these on every push to `main` (the `deploy-docs` job in `.github/wo
 - Column definitions for the reporting layer: **<https://ppius6.github.io/citi-bike-data/columns/>**, generated from the dbt descriptions
 - Power BI model catalog (tables, measures, relationships): **<https://ppius6.github.io/citi-bike-data/model/>**, rendered from `docs/powerbi/model-catalog.md`
 
+Governance decisions, data policies, roles and incident records are kept in [`docs/governance/`](docs/governance/README.md).
+
 To build them locally:
 
 ```bash

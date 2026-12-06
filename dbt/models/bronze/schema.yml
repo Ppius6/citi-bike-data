@@ -6,6 +6,17 @@ sources:
     tables:
       - name: trips
         description: "Raw Citi Bike trip data loaded from MinIO Parquet files by loader.py"
+        config:
+          # Provenance: where the data originally comes from and on what terms.
+          meta:
+            publisher: "Citi Bike NYC (site operated by Lyft, Inc.)"
+            source_url: "https://s3.amazonaws.com/tripdata/index.html"
+            terms_of_use: "NYCBS Data Use Policy (https://www.citibikenyc.com/data-sharing-policy)"
+            coverage: "Jersey City and Hoboken trip files (JC- prefix), from February 2021"
+            update_frequency: "Not stated by the publisher; observed monthly, released between the 3rd and 9th of the following month"
+            classification: public
+            contains_personal_data: false
+            loaded_by: "scripts/loading/loader.py"
         columns:
           - name: ride_id
             description: "Unique identifier for each ride"
@@ -39,6 +50,16 @@ sources:
             description: "UTC timestamp when this row was ingested into MinIO"
       - name: weather
         description: "Raw hourly weather data from Open-Meteo API"
+        config:
+          meta:
+            publisher: "Open-Meteo"
+            source_url: "https://archive-api.open-meteo.com/v1/archive"
+            terms_of_use: "CC BY 4.0, attribution required (https://open-meteo.com/en/terms)"
+            coverage: "One point for the area (latitude 40.71, longitude -74.00), hourly"
+            update_frequency: "Fetched on each pipeline run that processes new trip data"
+            classification: public
+            contains_personal_data: false
+            loaded_by: "scripts/ingestion/weather.py"
         columns:
           - name: observation_time
             description: "Hourly timestamp of the weather observation in UTC"

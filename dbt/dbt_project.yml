@@ -30,26 +30,45 @@ clean-targets:         # directories to be removed by `dbt clean`
 models:
   citibike_dbt:
     # Config indicated by + and applies to all files under models/example/
+    # +meta: governance metadata (owner, classification, retention) set once
+    # per layer; see docs/governance/data_register.md. A model can override it.
+    +meta:
+      owner: "Pius"
+      steward: "Pius"
+      classification: public
+      contains_personal_data: false
     bronze:
       +materialized: table
       +schema: bronze
+      +meta:
+        retention: "Indefinite (decision 0004)"
+        refresh: "Loaded when a new monthly source file is processed"
     silver:
       +materialized: incremental
       +incremental_strategy: merge
       +unique_key: ride_id
       +schema: silver
+      +meta:
+        retention: "Indefinite (decision 0004)"
+        refresh: "Merged when a new monthly source file is processed"
     gold:
       +materialized: table
       +schema: gold
       +persist_docs:
         relation: true
         columns: true
+      +meta:
+        retention: "Rebuilt from silver on each processing run"
+        refresh: "Within a day of a new monthly source file (daily poll, decision 0007)"
     marts:
       +materialized: table
       +schema: marts
       +persist_docs:
         relation: true
         columns: true
+      +meta:
+        retention: "Rebuilt from gold on each processing run"
+        refresh: "Within a day of a new monthly source file (daily poll, decision 0007)"
 
 
   # Isolates Elementary's own internal monitoring tables from the gold.*

@@ -89,10 +89,17 @@ CSS = """
   .search input { width: 100%; padding: 10px 14px; font: inherit; color: var(--text);
                   background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
   .search input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-  .layer { margin: 32px 0 4px; font-size: 13px; font-weight: 600; letter-spacing: .06em;
+  .layer, .layer-fixed { margin: 32px 0 4px; font-size: 13px; font-weight: 600; letter-spacing: .06em;
            text-transform: uppercase; color: var(--muted); }
-  .table { background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  .table, .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
            padding: 18px 20px; margin: 14px 0; }
+  .card h3 { margin: 0 0 8px; font-size: 18px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .meta { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+  .meta b { color: var(--text); font-weight: 600; }
+  .glossary dt { font-weight: 600; margin-top: 14px; }
+  .glossary dt:first-child { margin-top: 0; }
+  .glossary dd { margin: 2px 0 0; }
+  .glossary dd p { margin: 0; }
   .table h3 { margin: 0 0 4px; font-size: 18px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   .table h3 a { color: var(--text); }
   .badge { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--code-bg);
@@ -156,16 +163,13 @@ def render_shell(title: str, current: str, nav: str, main: str, script: str = ""
 # --- Column definitions (from dbt) -----------------------------------------
 
 def render_text(text: str) -> str:
-    """Escape a dbt description and turn `backticks` into <code>."""
+    """Escape a dbt description and render its `code` and **bold** markdown."""
     html = escape(" ".join((text or "").split()))
-    return re.sub(r"`([^`]+)`", r"<code>\1</code>", html)
+    html = re.sub(r"`([^`]+)`", r"<code>\1</code>", html)
+    return re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", html)
 
 
-def load_tables(target_dir: Path) -> list[dict]:
-    manifest = json.loads((target_dir / "manifest.json").read_text())
-    catalog_path = target_dir / "catalog.json"
-    catalog = json.loads(catalog_path.read_text()) if catalog_path.exists() else {"nodes": {}}
-
+def load_tables(manifest: dict, catalog: dict) -> list[dict]:
     tables = []
     for unique_id, node in manifest["nodes"].items():
         if node["resource_type"] != "model" or node["schema"] not in REPORT_SCHEMAS:
@@ -195,6 +199,7 @@ def load_tables(target_dir: Path) -> list[dict]:
             "name": node["name"],
             "description": node.get("description", ""),
             "materialized": node["config"].get("materialized", ""),
+            "meta": node["config"].get("meta", {}),
             "columns": columns,
         })
 
@@ -202,6 +207,68 @@ def load_tables(target_dir: Path) -> list[dict]:
     tables.sort(key=lambda t: (schema_order.index(t["schema"]),
                                not t["name"].startswith("fact"), t["name"]))
     return tables
+
+
+# Governance metadata shown for each table, from dbt `meta` (set per layer in
+# dbt_project.yml; see docs/governance/data_register.md).
+TABLE_META_FIELDS = [("owner", "Owner"), ("steward", "Steward"),
+                     ("classification", "Classification"), ("refresh", "Refresh"),
+                     ("retention", "Retention")]
+
+SOURCE_META_FIELDS = [("publisher", "Publisher"), ("terms_of_use", "Terms of use"),
+                      ("source_url", "Source"), ("update_frequency", "Update frequency"),
+                      ("coverage", "Coverage"), ("classification", "Classification")]
+
+
+def linkify(html: str) -> str:
+    return re.sub(r"(https?://[^\s()<]+)", r'<a href="\1">\1</a>', html)
+
+
+def render_meta(meta: dict, fields: list[tuple[str, str]]) -> str:
+    items = [f"<span><b>{label}:</b> {linkify(render_text(str(meta[key])))}</span>"
+             for key, label in fields if meta.get(key)]
+    return f'<p class="meta">{"".join(items)}</p>' if items else ""
+
+
+def load_sources(manifest: dict) -> list[dict]:
+    """External sources that record their provenance (a publisher) in meta."""
+    sources = []
+    for node in manifest["sources"].values():
+        meta = node.get("config", {}).get("meta") or node.get("meta") or {}
+        if meta.get("publisher"):
+            sources.append({"name": f"{node['schema']}.{node['name']}",
+                            "description": node.get("description", ""), "meta": meta})
+    return sorted(sources, key=lambda s: s["name"])
+
+
+def load_glossary(manifest: dict) -> list[tuple[str, str]]:
+    """Business terms: dbt docs blocks named glossary_<term> (dbt/models/glossary.md)."""
+    terms = []
+    for doc in manifest["docs"].values():
+        if doc["name"].startswith("glossary_"):
+            term = doc["name"].removeprefix("glossary_")
+            terms.append((term, doc["block_contents"].strip()))
+    return sorted(terms)
+
+
+def render_glossary(terms: list[tuple[str, str]]) -> str:
+    entries = "".join(
+        f'<dt id="glossary-{escape(term)}">{escape(term.replace("_", " ").capitalize())}</dt>'
+        f"<dd>{markdown.markdown(text)}</dd>"
+        for term, text in terms
+    )
+    return (f'<h2 class="layer-fixed" id="glossary">Glossary</h2>'
+            f'<div class="card"><dl class="glossary">{entries}</dl></div>')
+
+
+def render_sources(sources: list[dict]) -> str:
+    cards = "".join(
+        f'<div class="card" id="source-{escape(s["name"])}"><h3>{escape(s["name"])}</h3>'
+        f'<p class="table-desc">{render_text(s["description"])}</p>'
+        f"{render_meta(s['meta'], SOURCE_META_FIELDS)}</div>"
+        for s in sources
+    )
+    return f'<h2 class="layer-fixed" id="sources">Sources and provenance</h2>{cards}'
 
 
 def render_table(table: dict) -> str:
@@ -222,6 +289,7 @@ def render_table(table: dict) -> str:
       <h3><a href="#{escape(table_id)}">{escape(table_id)}</a>
         <span class="badge">{escape(table["materialized"].replace("_", " "))}</span></h3>
       <p class="table-desc">{render_text(table["description"])}</p>
+      {render_meta(table["meta"], TABLE_META_FIELDS)}
       <div class="scroll">
         <table>
           <thead><tr><th>Column</th><th>Type</th><th>Definition</th></tr></thead>
@@ -257,7 +325,8 @@ FILTER_SCRIPT = """<script>
 </script>"""
 
 
-def render_columns_page(tables: list[dict]) -> str:
+def render_columns_page(tables: list[dict], sources: list[dict],
+                        glossary: list[tuple[str, str]]) -> str:
     generated = datetime.now(timezone.utc).strftime("%d %b %Y")
     column_count = sum(len(t["columns"]) for t in tables)
 
@@ -271,12 +340,19 @@ def render_columns_page(tables: list[dict]) -> str:
             for t in group) + "</ul>")
         sections.append(f'<h2 class="layer">{escape(heading)}</h2>' + "".join(map(render_table, group)))
 
+    nav.append('<p class="nav-group">Reference</p><ul>'
+               '<li><a href="#glossary">Glossary</a></li>'
+               '<li><a href="#sources">Sources and provenance</a></li></ul>')
+    sections.append(render_glossary(glossary) + render_sources(sources))
+
     main = f"""
     <header>
       <h1>Column definitions</h1>
       <p>{len(tables)} tables, {column_count} columns in the Citi Bike reporting layer.
-         Generated from the dbt project on {generated}. For measures and relationships, see the
-         <a href="../model/">Power BI model</a>.</p>
+         Generated from the dbt project on {generated}, with each table's owner and
+         classification, a <a href="#glossary">glossary</a> of business terms and the
+         <a href="#sources">sources</a> the data comes from. For measures and relationships,
+         see the <a href="../model/">Power BI model</a>.</p>
     </header>
     <div class="search">
       <input type="search" id="filter" placeholder="Filter by column name or definition…"
@@ -318,12 +394,16 @@ def render_model_page(catalog_path: Path) -> str:
 
 def main(target_dir: str) -> None:
     target = Path(target_dir)
-    tables = load_tables(target)
+    manifest = json.loads((target / "manifest.json").read_text())
+    catalog_path = target / "catalog.json"
+    catalog = json.loads(catalog_path.read_text()) if catalog_path.exists() else {"nodes": {}}
+
+    tables = load_tables(manifest, catalog)
     if not tables:
         raise SystemExit(f"No gold/marts models found in {target / 'manifest.json'}.")
 
     pages = {
-        "columns": render_columns_page(tables),
+        "columns": render_columns_page(tables, load_sources(manifest), load_glossary(manifest)),
         "model": render_model_page(MODEL_CATALOG),
     }
     for folder, html in pages.items():

@@ -1,0 +1,27 @@
+version: 2
+
+# Downstream consumers of the reporting layer, so dbt lineage runs all the way
+# to where the data is used and a model change shows what it affects.
+
+exposures:
+  - name: citi_bike_chat_agent
+    label: Citi Bike chat agent
+    type: application
+    maturity: medium
+    description: >
+      FastAPI agent that answers questions in plain English by writing
+      read-only SQL against gold and marts through the ai_agent account.
+      Access and memory rules are in docs/governance/decisions/0006.
+    owner:
+      name: Pius
+    depends_on:
+      - ref('fact_trips')
+      - ref('dim_date')
+      - ref('dim_station')
+      - ref('dim_rider_type')
+      - ref('dim_bike_type')
+      - ref('dim_weather_code')
+      - ref('daily_ride_summary')
+      - ref('mart_station_flow')
+      - ref('mart_demand_patterns')
+      - ref('mart_city_flow')

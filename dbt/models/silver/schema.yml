@@ -55,9 +55,11 @@ models:
         description: "Type of bike"
         data_tests:
           - not_null
-          - accepted_values:
+          # Valid values come from the governed seed, not a copied list (decision 0009).
+          - relationships:
               arguments:
-                values: ['electric_bike', 'classic_bike', 'docked_bike']
+                to: ref('bike_types')
+                field: bike_type
       - name: started_at
         description: "Ride start timestamp in America/New_York timezone"
         data_tests:
@@ -96,9 +98,10 @@ models:
         description: "Rider type"
         data_tests:
           - not_null
-          - accepted_values:
+          - relationships:
               arguments:
-                values: ['member', 'casual']
+                to: ref('rider_types')
+                field: rider_type
       - name: _source_file
         description: "Source CSV filename this row originated from"
       - name: _ingested_at

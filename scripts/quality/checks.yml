@@ -10,11 +10,8 @@ checks for bronze.trips:
       name: "started_at has no nulls"
   - missing_count(ended_at) = 0:
       name: "ended_at has no nulls"
-  - invalid_count(member_casual) = 0:
-      valid values: [member, casual]
-      name: "member_casual only contains valid values"
-  - invalid_count(rideable_type) = 0:
-      valid values: [electric_bike, classic_bike, docked_bike]
-      name: "rideable_type only contains valid values"
+  # Valid values for member_casual and rideable_type are checked against the
+  # reference seeds in dbt/seeds/reference (see reference_value_checks in
+  # validator.py), so the lists are not copied here.
   - freshness(started_at) < 40d:
       name: "Data is not older than expected"

@@ -1,0 +1,72 @@
+version: 2
+
+# Governed reference data (docs/governance/decisions/0009). Each list is held
+# once, here, and read by the gold dimensions, the dbt tests on silver and the
+# Soda checks on bronze. A change to a list is a reviewed commit to its CSV.
+
+seeds:
+  - name: rider_types
+    description: "Rider types used in the source data, with display labels."
+    columns:
+      - name: rider_type
+        description: "{{ doc('glossary_rider_type') }}"
+        data_tests:
+          - not_null
+          - unique
+      - name: rider_type_desc
+        description: "Display label, e.g. Member"
+        data_tests:
+          - not_null
+
+  - name: bike_types
+    description: "Bike types used in the source data, with display labels."
+    columns:
+      - name: bike_type
+        description: "{{ doc('glossary_bike_type') }}"
+        data_tests:
+          - not_null
+          - unique
+      - name: bike_type_desc
+        description: "Display label, e.g. Electric Bike"
+        data_tests:
+          - not_null
+
+  - name: weather_codes
+    description: >
+      WMO weather interpretation codes as returned by Open-Meteo's `weathercode`
+      field (https://open-meteo.com/en/docs#weathervariables), each with a
+      description and a broad weather group. An external standard: update it
+      only when Open-Meteo or the WMO list changes.
+    columns:
+      - name: weather_code
+        description: "WMO code"
+        data_tests:
+          - not_null
+          - unique
+      - name: weather_description
+        description: "WMO description of the code, e.g. Slight rain"
+        data_tests:
+          - not_null
+      - name: weather_group
+        description: "Broad weather category"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Clear', 'Cloudy', 'Fog', 'Drizzle', 'Rain', 'Snow', 'Showers', 'Thunderstorm']
+
+  - name: station_city_prefixes
+    description: >
+      Station ID prefixes that identify a city in the Jersey City and Hoboken
+      system. Numeric IDs such as 5297.02 are New York City and are matched by
+      a rule in dim_station, not by this list (decision 0008).
+    columns:
+      - name: id_prefix
+        description: "First two characters of a station_id"
+        data_tests:
+          - not_null
+          - unique
+      - name: city_name
+        description: "City the prefix belongs to"
+        data_tests:
+          - not_null

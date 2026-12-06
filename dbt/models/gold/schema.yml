@@ -104,11 +104,7 @@ models:
           - not_null
           - unique
       - name: rider_type
-        description: "Raw rider type value from source"
-        data_tests:
-          - accepted_values:
-              arguments:
-                values: ['member', 'casual']
+        description: "Raw rider type value from source. Values come from the rider_types seed."
       - name: rider_type_desc
         description: "Human-readable description of the rider type (e.g. Member, Casual)"
 

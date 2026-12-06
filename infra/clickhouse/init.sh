@@ -91,6 +91,10 @@ clickhouse-client --port 9009 --query "GRANT SELECT, INSERT, ALTER, CREATE DATAB
 # Elementary's own internal monitoring tables (dbt_project.yml routes the
 # elementary package here instead of gold.*) — same grant shape as gold.*.
 clickhouse-client --port 9009 --query "GRANT SELECT, INSERT, ALTER, CREATE DATABASE, CREATE TABLE, DROP TABLE ON elementary.* TO data_engineer"
+
+# Governed reference data: dbt seeds (decision 0009). The gold dimensions read
+# from here; consumers read the dimensions, so no other account needs access.
+clickhouse-client --port 9009 --query "GRANT SELECT, INSERT, ALTER, CREATE DATABASE, CREATE TABLE, DROP TABLE ON reference.* TO data_engineer"
 clickhouse-client --port 9009 --query "GRANT SELECT, SHOW ON system.* TO data_engineer"
 # SYSTEM VIEWS is only grantable at the *.* scope (not per-database) — needed
 # for SYSTEM REFRESH VIEW on gold's Refreshable Materialized Views (see

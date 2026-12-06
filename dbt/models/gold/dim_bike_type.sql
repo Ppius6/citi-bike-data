@@ -7,17 +7,11 @@
     )
 }}
 
+-- Codes and labels are governed reference data in the seed
+-- dbt/seeds/reference/bike_types.csv (decision 0009). The key is a hash of the
+-- code, so it matches the key fact_trips computes from the ride itself.
 SELECT
-    {{ dbt_utils.generate_surrogate_key(['rideable_type']) }} AS bike_type_key,
-    rideable_type AS bike_type,
-    multiIf(
-        rideable_type = 'classic_bike', 'Classic Bike',
-        rideable_type = 'electric_bike', 'Electric Bike',
-        rideable_type = 'docked_bike', 'Docked Bike',
-        'Unknown'
-    ) AS bike_type_desc
-FROM (
-    SELECT DISTINCT rideable_type
-    FROM {{ source('silver', 'silver_trips') }}
-    WHERE rideable_type IS NOT NULL
-)
+    {{ dbt_utils.generate_surrogate_key(['bike_type']) }} AS bike_type_key,
+    bike_type,
+    bike_type_desc
+FROM {{ ref('bike_types') }}

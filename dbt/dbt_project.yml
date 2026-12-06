@@ -78,6 +78,20 @@ models:
   elementary:
     +schema: elementary
 
+seeds:
+  citibike_dbt:
+    # Governed reference data (decision 0009), loaded into both Postgres and
+    # ClickHouse so silver tests and gold dimensions read the same lists.
+    reference:
+      +schema: reference
+      +meta:
+        owner: "Pius"
+        steward: "Pius"
+        classification: public
+        contains_personal_data: false
+        retention: "Version-controlled in git (dbt/seeds/reference)"
+        refresh: "Reloaded by dbt seed on each processing run"
+
 snapshots:
   citibike_dbt:
     # Config indicated by + and applies to all files under snapshots/

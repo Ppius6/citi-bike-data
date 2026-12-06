@@ -29,13 +29,13 @@ SELECT
     -- Derived from the source's station ID format, not from coordinates:
     -- coordinates can't separate Jersey City from Hoboken at the border, and
     -- NYC stations' coordinates in this data are unreliable (taken from ride
-    -- endpoints). JC/HB are the Citi Bike Jersey City/Hoboken ID prefixes;
-    -- numeric IDs (e.g. 5297.02) are the New York City system.
-    multiIf(
-        startsWith(station_id, 'JC'), 'Jersey City',
-        startsWith(station_id, 'HB'), 'Hoboken',
-        match(station_id, '^[0-9]+[.][0-9]+$'), 'New York City',
-        'Unknown'
+    -- endpoints). The JC/HB prefixes are governed reference data in the seed
+    -- dbt/seeds/reference/station_city_prefixes.csv (decisions 0008, 0009);
+    -- numeric IDs (e.g. 5297.02) are the New York City system. An unmatched
+    -- LEFT JOIN in ClickHouse yields '' rather than NULL, hence nullIf.
+    coalesce(
+        nullIf(p.city_name, ''),
+        if(match(station_id, '^[0-9]+[.][0-9]+$'), 'New York City', 'Unknown')
     )                                AS city,
     latitude,
     longitude,
@@ -51,3 +51,5 @@ SELECT
     dbt_valid_to                    AS valid_to,
     is_current
 FROM snapshot
+LEFT JOIN {{ ref('station_city_prefixes') }} AS p
+    ON substring(station_id, 1, 2) = p.id_prefix

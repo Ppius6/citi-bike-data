@@ -10,7 +10,7 @@ from scripts.storage.minio_client import MinIOClient
 from scripts.config.config import Config
 from scripts.pipeline import run_ingest, run_bronze_load
 from scripts.ingestion.weather import run_weather_ingest
-from scripts.quality.validator import run_quality_checks
+from scripts.quality.validator import reference_value_checks, run_quality_checks
 
 # Absolute path to the dbt project
 DBT_PROJECT_DIR = Path(__file__).resolve().parent.parent.parent / "dbt"
@@ -185,7 +185,9 @@ def quality_check_task(config: Config) -> bool:
         "database": config.postgres.name,
     }
 
-    success = run_quality_checks("bronze", checks_path, connection_config)
+    success = run_quality_checks(
+        "bronze", checks_path, connection_config, reference_value_checks()
+    )
 
     if not success:
         raise RuntimeError("Quality checks failed — pipeline halted.")
@@ -211,6 +213,22 @@ def dbt_deps_task() -> bool:
         raise RuntimeError("dbt deps failed.")
     return success_deps
 
+
+
+@task(
+    name="dbt_seed",
+    description="Load governed reference data (dbt/seeds/reference) into Postgres and ClickHouse",
+    retries=2,
+    retry_delay_seconds=30,
+)
+def dbt_seed_task() -> bool:
+    logger = get_run_logger()
+    logger.info("Loading reference data seeds.")
+    # Silver tests read the seeds in Postgres; gold dimensions read them in ClickHouse.
+    for target in ("dev", "clickhouse"):
+        if not run_dbt(f"seed --target {target}"):
+            raise RuntimeError(f"dbt seed failed on {target} target.")
+    return True
 
 
 @task(
@@ -399,6 +417,14 @@ def notify_slack(message: str) -> None:
         logging.getLogger(__name__).warning(f"Slack alert failed (non-fatal): {e}")
 
 
+def alert_on_failure(flow, flow_run, state):
+    notify_slack(
+        f"Pipeline failed: {flow_run.name}\n"
+        f"State: {state.message}\n"
+        f"View: http://localhost:4200/runs/flow-run/{flow_run.id}"
+    )
+
+
 @flow(
     name="citibike_pipeline",
     description="Citi Bike data pipeline: Ingest from S3 to MinIO, load to Postgres, transform with dbt, test all layers",
@@ -411,19 +437,13 @@ def citibike_pipeline():
 
     logger.info("Pipeline flow started.")
 
+    check_replaced_files_task(config)
+
     pending_files = find_pending_files_task(config)
     if not pending_files:
         logger.info("No new Citi Bike files, nothing to do.")
         return
     logger.info(f"{len(pending_files)} unprocessed file(s): {pending_files}")
-
-def alert_on_failure(flow, flow_run, state):
-    notify_slack(
-        f"Pipeline failed: {flow_run.name}\n"
-        f"State: {state.message}\n"
-        f"View: http://localhost:4200/runs/flow-run/{flow_run.id}"
-    )
-
 
     # Ingest to MinIO
     ingest_task(config)
@@ -433,11 +453,10 @@ def alert_on_failure(flow, flow_run, state):
     weather_ingest_task(config)
     quality_check_task(config)
     dbt_deps_task()
+    dbt_seed_task()
     dbt_bronze_task()
     dbt_silver_task()
     dbt_elementary_task()
-
-    check_replaced_files_task(config)
 
     # Snapshot and Gold in ClickHouse
     dbt_snapshot_task()

@@ -109,6 +109,7 @@ Decisions are numbered and never rewritten. To change one, write a new record th
 | [0012](decisions/0012-local-checks-instead-of-github-actions.md) | Run checks and build docs locally instead of on GitHub Actions | Foundation | Accepted | 2026-12-01 |
 | [0013](decisions/0013-flag-replaced-source-files.md) | Flag source files replaced under the same name; don't reprocess them automatically | Quality | Accepted | 2026-12-01 |
 | [0014](decisions/0014-no-backups-rebuild-from-source.md) | No database backups; rebuild from the public source instead | Protection | Accepted | 2026-12-01 |
+| [0015](decisions/0015-demand-forecasting-design.md) | Demand forecasting: targets, horizon, evaluation and promotion | Use | Accepted | 2026-12-06 |
 
 ## Incident log
 

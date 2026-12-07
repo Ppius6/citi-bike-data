@@ -1,0 +1,74 @@
+version: 2
+
+models:
+  - name: ml_monthly_features
+    description: >
+      One row per complete month for the monthly demand forecast (decision 0015):
+      the target, inputs known when a forecast is made, and the month's actual
+      weather for diagnosing errors. Each column's meta.role says how it may be
+      used: forecast_input columns are safe to forecast with; diagnosis_only
+      columns describe what happened and must never be model inputs.
+    columns:
+      - name: month_start
+        description: "First day of the month. One row per complete month."
+        config:
+          meta: {role: key}
+        data_tests:
+          - not_null
+          - unique
+      - name: month_of_year
+        description: "Calendar month, 1 to 12"
+        config:
+          meta: {role: forecast_input}
+        data_tests:
+          - not_null
+      - name: rides
+        description: "Total rides that started in the month. The forecast target."
+        config:
+          meta: {role: target}
+        data_tests:
+          - not_null
+      - name: days_in_month
+        description: "Number of days in the month"
+        config:
+          meta: {role: forecast_input}
+      - name: weekend_days
+        description: "Saturdays and Sundays in the month"
+        config:
+          meta: {role: forecast_input}
+      - name: weekday_holidays
+        description: "Public holidays (federal and New Jersey) falling on a weekday"
+        config:
+          meta: {role: forecast_input}
+      - name: working_days
+        description: "Weekdays that are not public holidays"
+        config:
+          meta: {role: forecast_input}
+      - name: avg_temp_c
+        description: "Diagnosis only: the month's actual average temperature, not known when a forecast is made"
+        config:
+          meta: {role: diagnosis_only}
+      - name: precipitation_mm
+        description: "Diagnosis only: the month's actual total precipitation in millimetres"
+        config:
+          meta: {role: diagnosis_only}
+      - name: wet_days
+        description: "Diagnosis only: days with at least 1 mm of precipitation"
+        config:
+          meta: {role: diagnosis_only}
+      - name: snow_days
+        description: "Diagnosis only: days with snow in at least one hour (WMO codes 71 to 77, 85, 86)"
+        config:
+          meta: {role: diagnosis_only}
+      - name: normal_temp_c
+        description: "Average temperature for this calendar month in earlier years only. Known in advance; empty in each month's first year."
+        config:
+          meta: {role: forecast_input}
+      - name: temp_anomaly_c
+        description: "Diagnosis only: actual minus normal temperature. Negative means colder than usual."
+        config:
+          meta: {role: diagnosis_only}
+      - name: rides_same_month_last_year
+        description: "Rides in the same month one year earlier: the baseline forecast. Empty in the first year."
+        config:
+          meta: {role: forecast_input}

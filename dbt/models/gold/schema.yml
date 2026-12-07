@@ -46,6 +46,15 @@ models:
         description: "The name of the month (e.g. January)"
       - name: is_weekend
         description: "1 if the date is a weekend (Saturday or Sunday), 0 otherwise"
+      - name: is_holiday
+        description: "1 if the date is a US federal or New Jersey state public holiday (including observed days), 0 otherwise. From the holidays seed."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+      - name: holiday_name
+        description: "Name of the holiday, or several names separated by commas if more than one falls on the date. Empty (NULL) on ordinary days."
       - name: season
         description: "The season of the year (Winter, Spring, Summer, Fall)"
       - name: month_year

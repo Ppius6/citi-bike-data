@@ -69,7 +69,13 @@ models:
       +meta:
         retention: "Rebuilt from gold on each processing run"
         refresh: "Within a day of a new monthly source file (daily poll, decision 0007)"
-
+    ml:
+      +materialized: table
+      +schema: ml
+      +meta:
+        classification: internal
+        retention: "Rebuilt from gold on each processing run"
+        refresh: "Within a day of a new monthly source file (daily poll, decision 0007)"
 
   # Isolates Elementary's own internal monitoring tables from the gold.*
   # business schema — without this they inherit the clickhouse target's

@@ -56,3 +56,4 @@ The Power BI reference tables are out of scope for now and will be reviewed sepa
 - Tested: with one bike type removed from the allowed list, the Soda gate failed on 142,574 bronze rows, so a value missing from a seed stops the pipeline before any transformation.
 - Still duplicated: the accepted values for `dim_station.city` list the two seeded cities alongside the rule-based New York City and Unknown.
 - A new code from the publisher stops the pipeline until it is added to its seed. That is intended, but it means a small manual step when the publisher adds values.
+- Fixed 2026-12-06: the ClickHouse grant lacked `TRUNCATE`, which dbt needs to reload an existing seed. It surfaced on the first reload, before any pipeline run depended on it.

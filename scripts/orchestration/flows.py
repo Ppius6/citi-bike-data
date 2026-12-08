@@ -150,6 +150,7 @@ def bronze_load_task(config: Config) -> bool:
         raise RuntimeError("Bronze load phase failed.")
     return success
 
+
 @task(
     name="Ingest Weather Data",
     description="Fetch historical weather from Open-Meteo and load to silver_weather",
@@ -208,12 +209,11 @@ def dbt_deps_task() -> bool:
     success_clean = run_dbt("clean")
     if not success_clean:
         logger.warning("dbt clean failed, but attempting to continue.")
-    
+
     success_deps = run_dbt("deps")
     if not success_deps:
         raise RuntimeError("dbt deps failed.")
     return success_deps
-
 
 
 @task(
@@ -304,7 +304,7 @@ def dbt_snapshot_task() -> bool:
 def dbt_gold_task() -> bool:
     logger = get_run_logger()
     logger.info("Running dbt gold models.")
-    success = run_dbt("run --select gold.* marts.* --target clickhouse")
+    success = run_dbt("run --select gold.* marts.* ml.* --target clickhouse")
     if not success:
         raise RuntimeError("dbt gold run failed.")
     return success
@@ -326,7 +326,8 @@ def refresh_gold_serving_views_task() -> bool:
         "--args '{view_name: marts.daily_ride_summary}' --target clickhouse"
     )
     if not success:
-        raise RuntimeError("Refreshing gold serving-layer materialized view failed.")
+        raise RuntimeError(
+            "Refreshing gold serving-layer materialized view failed.")
     return success
 
 
@@ -413,7 +414,8 @@ def notify_slack(message: str) -> None:
     try:
         SlackWebhook.load("citibike-alerts").notify(message)
     except Exception as e:
-        logging.getLogger(__name__).warning(f"Slack alert failed (non-fatal): {e}")
+        logging.getLogger(__name__).warning(
+            f"Slack alert failed (non-fatal): {e}")
 
 
 def alert_on_failure(flow, flow_run, state):
@@ -469,7 +471,8 @@ def citibike_pipeline():
         models="bronze_trips int_trips_cleaned silver_trips silver_trips_rejected "
         "bronze_weather int_weather_cleaned silver_weather",
     )
-    dbt_test_task(target="clickhouse", models="gold.* marts.* fact_trips_reconciles_with_silver_trips summary_metrics_reconcile")
+    dbt_test_task(target="clickhouse",
+                  models="gold.* marts.* ml.* fact_trips_reconciles_with_silver_trips summary_metrics_reconcile")
 
     mark_files_processed_task(config, pending_files)
 

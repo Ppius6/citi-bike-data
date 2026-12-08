@@ -1,0 +1,58 @@
+"""
+Rolling-origin backtest for the monthly forecast.
+
+For each target month, a model is trained only on the months that would have
+been available when the forecast was made, then scored against what happened.
+With data through month M the forecast covers M+2 and M+3, so a target month
+is forecast from a history ending two or three months before it.
+"""
+
+import warnings
+
+import pandas as pd
+
+from scripts.ml.data import load_monthly_features
+from scripts.ml.metrics import bias, coverage, longest_same_sign_run, wape
+from scripts.ml.models import MODELS, Model
+
+EVALUATION_MONTHS = 12
+MONTHS_AHEAD = (2, 3)  # the 1-step and 2-step forecasts in decision 0015
+
+
+def backtest(rides: pd.Series, model: Model, months_ahead: int, evaluation_months: int) -> pd.DataFrame:
+    """Forecast each of the last `evaluation_months` months from the history before it."""
+    rows = []
+    for target in rides.index[-evaluation_months:]:
+        history = rides[: target - pd.DateOffset(months=months_ahead)]
+        forecast = model(history, months_ahead).loc[target]
+        rows.append({"month_start": target, "actual": rides[target], **forecast})
+    return pd.DataFrame(rows).set_index("month_start")
+
+
+def scores(results: pd.DataFrame) -> dict[str, float]:
+    actual, forecast = results["actual"].tolist(), results["forecast"].tolist()
+    return {
+        "wape": wape(actual, forecast),
+        "bias": bias(actual, forecast),
+        "coverage": coverage(actual, results["low"].tolist(), results["high"].tolist()),
+        "longest_same_sign_run": longest_same_sign_run(actual, forecast),
+    }
+
+
+def main() -> None:
+    rides = load_monthly_features()["rides"]
+    first, last = rides.index[-EVALUATION_MONTHS], rides.index[-1]
+    print(f"Rolling-origin backtest, {first:%Y-%m} to {last:%Y-%m}, trained from {rides.index[0]:%Y-%m}\n")
+    print(f"{'model':<16} {'ahead':>5} {'WAPE':>7} {'bias':>7} {'coverage':>9} {'run':>4}")
+    for months_ahead in MONTHS_AHEAD:
+        for name, model in MODELS.items():
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")  # statsmodels fit warnings, one per month
+                s = scores(backtest(rides, model, months_ahead, EVALUATION_MONTHS))
+            print(f"{name:<16} {months_ahead:>5} {s['wape']:>7.1%} {s['bias']:>+7.1%} "
+                  f"{s['coverage']:>9.0%} {s['longest_same_sign_run']:>4}")
+        print()
+
+
+if __name__ == "__main__":
+    main()

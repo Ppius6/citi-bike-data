@@ -150,3 +150,4 @@ Phase 1 (data and baseline), 2026-12-07:
 - All five months from November 2025 to March 2026 were over-forecast. That breaks the "4 consecutive months" bias rule in section 7, so the baseline would have raised an alert in March.
 - Over the last 12 months, baseline error and temperature anomaly correlate at r = −0.78. March 2026 was over-forecast by 17.8% despite normal temperatures, so lower winter demand is a second likely cause alongside the cold.
 - Python reads ClickHouse with `clickhouse-connect`, now a declared dependency; `holidays` is a development dependency used only by the seed generator.
+- The newest month is provisional, and that an evaluation is re-scored once the next file arrives.

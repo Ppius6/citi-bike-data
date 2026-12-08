@@ -2,11 +2,9 @@
 Baseline report: how well "same month last year" forecasts monthly rides
 """
 
-import os
 from statistics import correlation
 
-import clickhouse_connect
-
+from scripts.ml.data import clickhouse_client
 from scripts.ml.metrics import bias, longest_same_sign_run, wape
 
 EVALUATION_MONTHS = 12
@@ -20,13 +18,7 @@ QUERY = """
 """
 
 def fetch_months() -> list[dict]:
-    client = clickhouse_connect.get_client(
-        host=os.environ.get("CLICKHOUSE_HOST", "clickhouse"),
-        port=8123,
-        username="data_engineer",
-        password=os.environ["CLICKHOUSE_ENGINEER_PASSWORD"],
-    )
-    return list(client.query(QUERY).named_results())
+    return list(clickhouse_client().query(QUERY).named_results())
 
 
 def error_pct(row: dict) -> float:
@@ -70,4 +62,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

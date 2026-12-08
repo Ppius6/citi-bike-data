@@ -9,6 +9,7 @@ is forecast from a history ending two or three months before it.
 Each model and horizon is logged to MLflow as a run nested under one session.
 """
 
+import argparse
 import warnings
 
 import pandas as pd
@@ -41,14 +42,23 @@ def scores(results: pd.DataFrame) -> dict[str, float]:
         "longest_same_sign_run": longest_same_sign_run(actual, forecast),
     }
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Rolling-origin backtest of the monthly forecast models.")
+    parser.add_argument("--train-start", help="First month of training data, as YYYY-MM. Default: all history.")
+    return parser.parse_args()
+
 
 def main() -> None:
+    args = parse_args()
     rides = load_monthly_features()["rides"]
+    if args.train_start:
+        rides = rides[args.train_start:]
+    train_start = f"{rides.index[0]:%Y-%m}"
     lineage = {**git_state(), **data_state(rides)}
     first, last = rides.index[-EVALUATION_MONTHS], rides.index[-1]
-    print(f"Rolling-origin backtest, {first:%Y-%m} to {last:%Y-%m}, trained from {rides.index[0]:%Y-%m}\n")
+    print(f"Rolling-origin backtest, {first:%Y-%m} to {last:%Y-%m}, trained from {train_start}\n")
     print(f"{'model':<16} {'ahead':>5} {'WAPE':>7} {'bias':>7} {'coverage':>9} {'run':>4}")
-    with tracked_session("backtest", lineage):
+    with tracked_session(f"backtest from {train_start}", lineage):
         for months_ahead in MONTHS_AHEAD:
             for name, model in MODELS.items():
                 with warnings.catch_warnings():

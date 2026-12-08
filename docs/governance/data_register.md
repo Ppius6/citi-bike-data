@@ -28,6 +28,8 @@ Datasets held by this project, their classification and retention. Retention fol
 | `agent.memory` | Confidential | 12 months; removed earlier when its schema version is outdated | Stores free text typed by users ([0010](decisions/0010-agent-memory-classification-and-retention.md)) |
 | Agent feedback candidates (API memory only) | Confidential | 15 minutes | Discarded unless a user approves them ([0006](decisions/0006-chat-agent-access-and-memory-approval.md)) |
 | `.env` (passwords, API keys) | Restricted | Until rotated | Ignored by git; never published |
+| MLflow tracking database (Postgres `mlflow`) | Internal | Indefinite | Run history, params and metrics: the evidence behind each promotion decision ([0015](decisions/0015-demand-forecasting-design.md)) |
+| MLflow artifacts (MinIO bucket `mlflow`) | Internal | Indefinite | Backtest results, dbt manifests and later model files ([0015](decisions/0015-demand-forecasting-design.md)) |
 
 ## Future trigger for review
 

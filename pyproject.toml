@@ -24,6 +24,7 @@ dependencies = [
     "markdown>=3.10",
     "clickhouse-connect>=0.15.1",
     "statsmodels>=0.15.0",
+    "mlflow-skinny==3.18.0",
 ]
 
 [dependency-groups]

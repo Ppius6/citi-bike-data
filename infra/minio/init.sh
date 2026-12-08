@@ -61,5 +61,24 @@ mc admin user add local "${MINIO_ANALYST_KEY}" "${MINIO_ANALYST_SECRET}"
 mc admin policy attach local engineer-policy --user "${MINIO_ACCESS_KEY}"
 mc admin policy attach local analyst-policy --user "${MINIO_ANALYST_KEY}"
 
+# MLflow artifacts with own bucket and account
+mc mb --ignore-existing local/mlflow
+
+cat > /tmp/mlflow-policy.json << 'POLICY'
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:ListBucket", "s3:GetBucketLocation"],
+      "Resource": ["arn:aws:s3:::mlflow", "arn:aws:s3:::mlflow/*"]
+    }
+  ]
+}
+POLICY
+mc admin policy create local mlflow-policy /tmp/mlflow-policy.json
+mc admin user add local "${MLFLOW_S3_KEY}" "${MLFLOW_S3_SECRET}"
+mc admin policy attach local mlflow-policy --user "${MLFLOW_S3_KEY}"
+
 echo "MinIO initialisation complete."
 mc admin user ls local

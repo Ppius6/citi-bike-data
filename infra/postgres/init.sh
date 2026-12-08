@@ -59,4 +59,7 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-E
 
     GRANT USAGE ON SCHEMA silver TO data_analyst;
     ALTER DEFAULT PRIVILEGES IN SCHEMA silver GRANT SELECT ON TABLES TO data_analyst;
+
+    CREATE USER mlflow WITH PASSWORD '${MLFLOW_DB_PASSWORD}';
+    CREATE DATABASE mlflow OWNER mlflow;
 EOSQL

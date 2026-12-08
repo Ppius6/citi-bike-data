@@ -6,6 +6,8 @@ services:
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MLFLOW_S3_KEY: ${MLFLOW_S3_KEY}
+      MLFLOW_S3_SECRET: ${MLFLOW_S3_SECRET}
     ports:
       - "9000:9000"
       - "9001:9001"
@@ -28,6 +30,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD}
       DB_PASSWORD: ${DB_PASSWORD}
       ANALYST_PASSWORD: ${ANALYST_PASSWORD}
+      MLFLOW_DB_PASSWORD: ${MLFLOW_DB_PASSWORD}
     ports:
       - "5432:5432"
     volumes:
@@ -162,6 +165,7 @@ services:
       DBT_PROFILES_DIR: /app/dbt
       CLICKHOUSE_HOST: clickhouse
       CLICKHOUSE_ENGINEER_PASSWORD: ${CLICKHOUSE_ENGINEER_PASSWORD}
+      MLFLOW_TRACKING_URI: http://mlflow:5000
     volumes:
       - .:/app # Mounts full project so dbt files are accessible
     working_dir: /app
@@ -194,6 +198,32 @@ services:
       minio:
         condition: service_healthy
     restart: on-failure
+
+  mlflow:
+    build: ./infra/mlflow
+    container_name: citibike-mlflow
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri postgresql+psycopg2://mlflow:${MLFLOW_DB_PASSWORD}@postgres:5432/mlflow
+      --artifacts-destination s3://mlflow
+      --serve-artifacts
+      --allowed-hosts mlflow:5000,localhost:5001,127.0.0.1:5001
+    environment:
+      MLFLOW_S3_ENDPOINT_URL: http://minio:9000
+      AWS_ACCESS_KEY_ID: ${MLFLOW_S3_KEY}
+      AWS_SECRET_ACCESS_KEY: ${MLFLOW_S3_SECRET}
+    ports:
+      - "127.0.0.1:5001:5000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
 
 volumes:
   minio_data:

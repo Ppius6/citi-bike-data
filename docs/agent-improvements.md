@@ -76,9 +76,12 @@ contains `status`, `columns`, `rows`, `source_tables`, `truncated` and `error`.
 Database failures are distinguished from empty results; internal database error
 text is logged rather than sent to users or providers.
 
-The loop enforces a total of 10 tool calls, including parallel calls, and reserves
-a final synthesis turn. LLM calls have explicit timeouts and no hidden SDK retries.
-A 120-second request budget is checked between operations and bounds subsequent
+The loop enforces a total of 15 tool calls, including parallel calls, and reserves
+a final synthesis turn. The budget is stated in the system prompt, and calls past it
+are refused without counting as query results, so a refused extra call cannot block
+an answer backed by successful queries. Broad planning questions (volume, rider mix,
+peak hours, station imbalance, city flows) needed more than the earlier limit of 10. LLM calls have explicit timeouts and no hidden SDK retries.
+A 90-second request budget (below Cloudflare's 100-second proxy limit) is checked between operations and bounds subsequent
 LLM/query timeouts; synchronous setup, model loading and transport cleanup are not
 a hard wall-clock cancellation guarantee. The first turn requires a tool call, and
 the agent cannot return unsupported numbers after no query, failed queries, empty

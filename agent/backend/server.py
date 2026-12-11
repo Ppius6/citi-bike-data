@@ -20,13 +20,17 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 
 app = FastAPI(title="Citi Bike Chat Agent")
 
-# Permissive CORS for local dev (`npm run dev`); in docker-compose, nginx proxies
-# /api/* to this service same-origin, so CORS doesn't come into play there.
+# CORS only matters for `npm run dev`; in docker-compose, nginx proxies /api/*
+# to this service from the same origin. Never allow every origin: the public
+# chat is behind Cloudflare Access, and other sites must not call it.
+ALLOWED_ORIGINS = [origin.strip() for origin in
+                   os.getenv("CHAT_ALLOWED_ORIGINS", "http://localhost:5173").split(",")
+                   if origin.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
 
 

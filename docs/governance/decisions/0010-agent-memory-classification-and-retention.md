@@ -33,7 +33,7 @@ The trip data is public and free of personal data, so it is kept indefinitely ([
 | Rule | How it is enforced |
 |---|---|
 | Delete after 12 months | A ClickHouse TTL on `agent.memory` (`TTL created_at + INTERVAL 12 MONTH`). The database deletes expired rows itself during background merges, so no scheduled job is needed. Retrieval also skips rows older than 12 months, because a merge can lag behind the limit |
-| Delete outdated schema versions | When the agent loads a new schema version, it deletes examples saved under any other version (`purge_stale_memory` in `agent/backend/database.py`). Failures are logged and never block chat |
+| Delete outdated schema versions | When a new schema version has been seen on two consecutive schema refreshes (at least five minutes apart), the agent deletes examples saved under any other version (`purge_stale_memory` in `agent/backend/database.py`). A version seen only once, such as one taken while dbt is rebuilding a table, deletes nothing, and dbt's temporary `__dbt_` build tables are left out of the schema version. Failures are logged and never block chat |
 | Least privilege | `ai_memory` gained `ALTER DELETE` on `agent.memory` only |
 | Tell users | The chat page asks users not to include personal information and says approved questions are kept for up to 12 months |
 

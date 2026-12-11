@@ -73,6 +73,7 @@ services:
       depends_on:
         postgres:
           condition: service_healthy
+      restart: unless-stopped
 
   agent-api:
     build:
@@ -89,22 +90,44 @@ services:
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       LLM_MODEL: ${LLM_MODEL:-}
+      # Browser origins allowed by CORS; only `npm run dev` needs it, since
+      # nginx serves the UI and API from one origin.
+      CHAT_ALLOWED_ORIGINS: ${CHAT_ALLOWED_ORIGINS:-http://localhost:5173}
+    # Local only: outside visitors reach the API through web's /api proxy.
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - huggingface_cache:/root/.cache/huggingface
     depends_on:
       clickhouse:
         condition: service_healthy
+    restart: unless-stopped
 
   web:
     build:
       context: ./agent/frontend
     container_name: citibike-web
+    # Local only: the public route is the Cloudflare tunnel below.
     ports:
-      - "3000:80"
+      - "127.0.0.1:3000:80"
     depends_on:
       - agent-api
+    restart: unless-stopped
+
+  # Public HTTPS access to the chat UI through a Cloudflare named tunnel.
+  # Start with: docker compose --profile tunnel up -d
+  # The tunnel's public hostname must point at http://web:80
+  # (docs/chat-public-access.md).
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0
+    container_name: citibike-cloudflared
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - web
+    restart: unless-stopped
+    profiles: ["tunnel"]
 
   # Local documentation site (docs/governance/decisions/0012): dbt docs,
   # column definitions, the Power BI model page and the Elementary report.

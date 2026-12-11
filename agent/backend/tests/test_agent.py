@@ -108,12 +108,58 @@ def test_tool_budget_counts_parallel_calls_and_reserves_synthesis(harness, monke
     create, execute, _, _ = harness
     monkeypatch.setattr(agent, 'MAX_TOOL_CALLS', 2)
     create.side_effect = [response(arguments='{"query":"SELECT count() FROM gold.fact_trips"}', count=3),
-                          response('There were 999 rides.')]
+                          response('There were 3 rides.')]
     result = agent.run_bike_agent('How many rides?')
     assert execute.call_count == 2
     assert result['metrics']['tool_calls'] == 2
+    assert result['metrics']['budget_refusals'] == 1
+    assert result['metrics']['query_errors'] == 0
     assert create.call_args.kwargs['tool_choice'] == 'none'
+    refusal = json.loads(create.call_args.kwargs['messages'][-1]['content'])
+    assert refusal['error'] == agent.BUDGET_EXHAUSTED
+
+
+def test_budget_refusal_does_not_discard_grounded_answer(harness, monkeypatch):
+    # Regression: a refused extra call used to become the last result and block
+    # an answer backed by successful queries.
+    create, execute, _, _ = harness
+    monkeypatch.setattr(agent, 'MAX_TOOL_CALLS', 2)
+    create.side_effect = [response(arguments='{"query":"SELECT count() FROM gold.fact_trips"}'),
+                          response(arguments='{"query":"SELECT count() FROM gold.fact_trips"}', count=2),
+                          response('November had 3 rides.')]
+    result = agent.run_bike_agent('How can we prepare for next month?')
+    assert result['answer'] == 'November had 3 rides.'
+    assert result['metrics']['budget_refusals'] == 1
+
+
+def test_real_query_error_as_last_result_still_blocks_answer(harness):
+    create, execute, _, _ = harness
+    execute.side_effect = [QueryResult(status='ok', rows=[[3]], source_tables=['gold.fact_trips']),
+                           QueryResult(status='error', error='Database query failed')]
+    create.side_effect = [response(arguments='{"query":"SELECT count() FROM gold.fact_trips"}'),
+                          response(arguments='{"query":"SELECT bad FROM gold.fact_trips"}'),
+                          response('There were 999 rides.')]
+    result = agent.run_bike_agent('How many rides?')
     assert '999' not in result['answer']
+
+
+def test_query_errors_are_logged(harness, caplog):
+    create, execute, _, _ = harness
+    execute.return_value = QueryResult(status='error', error='Function foo is not approved for analytics.')
+    create.side_effect = [response(arguments='{"query":"SELECT foo() FROM gold.fact_trips"}'),
+                          response('Sorry.')]
+    with caplog.at_level('WARNING', logger='agent'):
+        agent.run_bike_agent('q')
+    assert 'Function foo is not approved' in caplog.text
+
+
+def test_budget_is_stated_in_system_prompt(harness, monkeypatch):
+    create, _, _, _ = harness
+    monkeypatch.setattr(agent, 'MAX_TOOL_CALLS', 7)
+    create.side_effect = [response(arguments='{"query":"SELECT count() FROM gold.fact_trips"}'),
+                          response('3 rides.')]
+    agent.run_bike_agent('q')
+    assert 'at most 7 execute_sql_query calls' in create.call_args.kwargs['messages'][0]['content']
 
 
 def test_schema_unavailability_is_a_controlled_response(harness):
@@ -159,3 +205,12 @@ def test_last_weekend_uses_previous_completed_new_york_weekend():
         assert '2024-10-05 through 2024-10-06' in agent.date_context()
         clock.now.return_value = datetime(2024, 10, 6)
         assert '2024-09-28 through 2024-09-29' in agent.date_context()
+
+
+def test_this_year_resolves_to_current_new_york_year():
+    with patch('agent.datetime') as clock:
+        clock.now.return_value = datetime(2026, 12, 10)
+        context = agent.date_context()
+    assert "'This year' means 2026" in context
+    assert "'this month' means December 2026" in context
+    assert 'November this year) is in 2026' in context
